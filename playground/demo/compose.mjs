@@ -86,8 +86,8 @@ export const compose = async () => {
   // The README preview: smaller and lighter, loops on GitHub without a click.
   await ffmpeg([
     '-i', mp4,
-    '-vf', 'fps=15,scale=960:-1:flags=lanczos',
-    '-c:v', 'libwebp_anim', '-quality', '58', '-compression_level', '6', '-loop', '0', '-an', webp,
+    '-vf', 'fps=15,scale=1280:-1:flags=lanczos',
+    '-c:v', 'libwebp_anim', '-quality', '78', '-compression_level', '6', '-loop', '0', '-an', webp,
   ]).done;
 
   const kb = (file) => `${Math.round(statSync(file).size / 1024)} KB`;

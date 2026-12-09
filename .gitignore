@@ -6,3 +6,15 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# playground
+playground/node_modules/
+playground/.tmp/
+playground/.strapi/
+playground/build/
+playground/dist/
+playground/.cache/
+playground/public/uploads/*
+!playground/public/uploads/.gitkeep
+playground/demo/.out/
+playground/.strapi-updater.json

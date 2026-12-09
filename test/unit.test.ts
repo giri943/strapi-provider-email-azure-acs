@@ -104,7 +104,8 @@ describe('config', () => {
 
   it('builds the client from each auth type', () => {
     provider();
-    expect(state.captured[0].constructorArgs[0]).toBe(CONNECTION_STRING);
+    expect(state.captured[0].constructorArgs[0]).toBe(`${ENDPOINT}/`);
+    expect((state.captured[0].constructorArgs[1] as { key: string }).key).toBe(FAKE_KEY);
 
     reset();
     init({ auth: { type: 'accessKey', endpoint: `${ENDPOINT}/`, accessKey: FAKE_KEY } }, settings);
@@ -143,7 +144,7 @@ describe('config', () => {
 
   it('passes retry and user agent options to the Azure SDK', () => {
     provider({ maxRetries: 5 });
-    expect(state.captured[0].constructorArgs[1]).toMatchObject({
+    expect(state.captured[0].constructorArgs[2]).toMatchObject({
       retryOptions: { maxRetries: 5 },
       userAgentOptions: { userAgentPrefix: 'strapi-provider-email-azure-acs' },
     });

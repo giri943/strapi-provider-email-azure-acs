@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Demo composition</title>
+<!--
+  The README video, one frame at a time. compose.mjs calls __setup(timeline) once, then
+  __render(t) for every frame. Nothing here animates on its own: every style is computed from t,
+  so the render is exact and repeatable.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #07071a; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  .mono { font-family: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+  .layer { position: absolute; will-change: transform, opacity, filter; }
+
+  /* Background */
+  #bg { position: absolute; inset: 0; background: radial-gradient(1300px 900px at 50% 42%, #14134a 0%, #0a0a24 55%, #06061a 100%); }
+  .glow { position: absolute; left: 0; top: 0; width: 1500px; height: 1500px; border-radius: 50%; }
+  .g1 { background: radial-gradient(closest-side, rgba(88, 80, 255, .42), rgba(88, 80, 255, 0)); }
+  .g2 { background: radial-gradient(closest-side, rgba(0, 132, 230, .34), rgba(0, 132, 230, 0)); }
+  .g3 { background: radial-gradient(closest-side, rgba(176, 96, 255, .24), rgba(176, 96, 255, 0)); }
+  .dots { position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, .075) 1.1px, transparent 1.4px); background-size: 30px 30px;
+          -webkit-mask-image: radial-gradient(1000px 700px at 50% 50%, #000 20%, transparent 80%); mask-image: radial-gradient(1000px 700px at 50% 50%, #000 20%, transparent 80%); }
+  .vignette { position: absolute; inset: 0; background: radial-gradient(1400px 900px at 50% 50%, transparent 55%, rgba(0, 0, 0, .45) 100%); }
+
+  /* Intro */
+  #intro { left: 0; top: 0; width: 1920px; height: 1080px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; padding-bottom: 30px; }
+  .kicker { display: flex; align-items: center; gap: 14px; padding: 10px 22px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .045);
+            font-size: 17px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: #c3c2f0; }
+  .kicker i { width: 6px; height: 6px; border-radius: 50%; background: #7d74ff; box-shadow: 0 0 12px #7d74ff; }
+  h1 { text-align: center; font-size: 82px; line-height: 1.08; font-weight: 700; letter-spacing: -.025em; }
+  h1 .line { display: block; overflow: hidden; padding: 0 10px 8px; }
+  h1 .in { display: inline-block; }
+  .grad { background: linear-gradient(90deg, #4aa8ff 0%, #7d74ff 35%, #c48cff 55%, #4aa8ff 80%, #7d74ff 100%); background-size: 240% 100%;
+          -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .pkg { font-size: 27px; color: #ecebff; padding: 14px 26px; border-radius: 14px; background: rgba(88, 80, 255, .16); border: 1px solid rgba(140, 130, 255, .45);
+         box-shadow: 0 0 40px rgba(88, 80, 255, .25), inset 0 1px 0 rgba(255, 255, 255, .08); }
+  .tags { font-size: 21px; color: #9d9cc6; letter-spacing: .01em; }
+  .tags b { color: #5b5a85; font-weight: 400; margin: 0 12px; }
+
+  /* Step tracker */
+  #steps { left: 0; top: 24px; width: 1920px; display: flex; justify-content: center; }
+  .track { position: relative; display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .09); }
+  .pill { position: absolute; top: 5px; height: 36px; border-radius: 999px; background: linear-gradient(90deg, rgba(91, 87, 255, .55), rgba(46, 163, 255, .45));
+          box-shadow: 0 0 24px rgba(91, 87, 255, .35), inset 0 1px 0 rgba(255, 255, 255, .18); }
+  .step { position: relative; height: 36px; display: flex; align-items: center; gap: 9px; padding: 0 18px; font-size: 16px; font-weight: 600; color: #fff; white-space: nowrap; }
+  .step em { font-style: normal; font-size: 13px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .14); }
+
+  /* Windows */
+  .window { border-radius: 16px; overflow: hidden; box-shadow: 0 50px 120px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .09); transform-origin: 50% 60%; }
+  .dotsrow { display: flex; gap: 8px; }
+  .dotsrow span { width: 13px; height: 13px; border-radius: 50%; }
+  .dotsrow span:nth-child(1) { background: #ff5f57; } .dotsrow span:nth-child(2) { background: #febc2e; } .dotsrow span:nth-child(3) { background: #28c840; }
+
+  #editor { left: 400px; top: 222px; width: 1120px; background: #0e0f22; }
+  #editor .bar { height: 46px; display: flex; align-items: center; gap: 22px; padding: 0 18px; background: #15162d; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+  #editor .tab { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 16px; font-size: 15px; color: #d9d8f5; background: #0e0f22; border-left: 1px solid rgba(255, 255, 255, .06); border-right: 1px solid rgba(255, 255, 255, .06); }
+  #editor .tab b { font-size: 10px; font-weight: 800; color: #0e0f22; background: #4aa8ff; border-radius: 3px; padding: 2px 3px; }
+  .code { position: relative; padding: 26px 0 30px; font-size: 22px; line-height: 36px; }
+  .ln { position: relative; display: flex; white-space: pre; color: #d6dcf0; z-index: 1; }
+  .ln .no { width: 72px; padding-right: 24px; text-align: right; color: #4a4b70; flex: none; }
+  .k { color: #c792ea; } .s { color: #c3e88d; } .p { color: #82aaff; } .f { color: #ffcb6b; } .v { color: #f78c6c; }
+  .hl { position: absolute; left: 0; right: 0; height: 36px; transform-origin: 0 50%; z-index: 0; }
+  .hl.a { background: linear-gradient(90deg, rgba(110, 100, 255, .30), rgba(110, 100, 255, .06)); box-shadow: inset 4px 0 0 #8a80ff; }
+  .hl.b { background: linear-gradient(90deg, rgba(46, 163, 255, .24), rgba(46, 163, 255, .05)); box-shadow: inset 4px 0 0 #3aa8ff; }
+  .chip { position: absolute; right: 120px; z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; border-radius: 12px; background: #1b2a4a;
+          border: 1px solid rgba(74, 168, 255, .5); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; transform-origin: 0 50%; }
+  .chip b { font-size: 16px; color: #fff; } .chip span { font-size: 14px; color: #a9c8ee; }
+
+  #browser { left: 320px; top: 88px; width: 1280px; background: #fff; }
+  #browser .bar { position: relative; height: 44px; display: flex; align-items: center; padding: 0 16px; background: #ebebf2; border-bottom: 1px solid #dcdce6; }
+  .url { position: absolute; left: 50%; top: 8px; width: 560px; margin-left: -280px; height: 28px; border-radius: 8px; background: #fff; border: 1px solid #dcdce6; display: grid; overflow: hidden; }
+  .url span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; color: #51516b; }
+  .url svg { width: 12px; height: 12px; }
+  .standin { position: absolute; right: 16px; top: 10px; font-size: 12px; font-weight: 600; color: #4b48c9; background: #e8e7ff; border: 1px solid #cfccff; padding: 3px 10px; border-radius: 999px; }
+  .content { position: relative; width: 1280px; height: 800px; overflow: hidden; background: #f6f6f9; }
+  .screen { position: absolute; inset: 0; overflow: hidden; }
+  .screen img { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; transform-origin: 0 0; }
+
+  /* Captions */
+  #captions { left: 0; bottom: 34px; width: 1920px; display: grid; justify-items: center; }
+  .cap { position: relative; grid-area: 1 / 1; display: flex; align-items: center; gap: 18px; padding: 14px 30px 14px 14px; border-radius: 20px; background: rgba(16, 16, 40, .82);
+         border: 1px solid rgba(255, 255, 255, .11); box-shadow: 0 20px 50px rgba(0, 0, 0, .45); }
+  .cap .num { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 21px; font-weight: 700;
+              background: linear-gradient(135deg, #5b57ff, #2ea3ff); box-shadow: 0 6px 18px rgba(70, 100, 255, .45); }
+  .cap .txt { display: flex; flex-direction: column; gap: 1px; }
+  .cap b { font-size: 25px; font-weight: 650; letter-spacing: -.01em; }
+  .cap span { font-size: 17px; color: #adacd6; }
+
+  /* Outro */
+  #outro { left: 0; top: 0; width: 1920px; height: 1080px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding-bottom: 20px; }
+  #outro h2 { font-size: 64px; font-weight: 700; letter-spacing: -.02em; }
+  .term { display: flex; align-items: center; gap: 18px; min-width: 900px; padding: 24px 34px; border-radius: 18px; background: #0e0f22; border: 1px solid rgba(255, 255, 255, .12);
+          box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 0 0 6px rgba(91, 87, 255, .08); font-size: 32px; }
+  .term .prompt { color: #7d74ff; }
+  .term .caret { display: inline-block; width: 15px; height: 34px; background: #b9b5ff; vertical-align: -6px; margin-left: 3px; }
+  .chips { display: flex; gap: 14px; }
+  .chips span { font-size: 19px; font-weight: 600; color: #d8d7f7; padding: 10px 20px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .13); }
+  .chips span::before { content: "✓"; color: #6ee7a0; margin-right: 9px; }
+  .repo { font-size: 22px; color: #8f8ebd; }
+  .repo b { color: #e8e7ff; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div><div class="dots"></div><div class="vignette"></div></div>
+
+  <div id="intro" class="layer">
+    <div class="kicker layer" style="position:relative"><span>Strapi 5</span><i></i><span>Email provider</span></div>
+    <h1>
+      <span class="line"><span class="in" id="t1">Strapi email, delivered by</span></span>
+      <span class="line"><span class="in grad" id="t2">Azure Communication Services</span></span>
+    </h1>
+    <div class="pkg mono layer" style="position:relative">strapi-provider-email-azure-acs</div>
+    <div class="tags layer" style="position:relative">Access key<b>/</b>Managed identity<b>/</b>Entra ID<b>/</b>Test connection</div>
+  </div>
+
+  <div id="editor" class="window layer">
+    <div class="bar"><div class="dotsrow"><span></span><span></span><span></span></div><div class="tab mono"><b>TS</b>config/plugins.ts</div></div>
+    <div class="code mono" id="code"></div>
+  </div>
+
+  <div id="browser" class="window layer">
+    <div class="bar">
+      <div class="dotsrow"><span></span><span></span><span></span></div>
+      <div class="url">
+        <span id="url-a" class="layer" style="position:static"></span>
+        <span id="url-b" class="layer" style="position:static"><svg viewBox="0 0 12 12"><path d="M3 5V3.6a3 3 0 0 1 6 0V5h.5c.3 0 .5.2.5.5v5c0 .3-.2.5-.5.5h-7a.5.5 0 0 1-.5-.5v-5c0-.3.2-.5.5-.5H3zm1.2 0h3.6V3.6a1.8 1.8 0 0 0-3.6 0V5z" fill="#3c8a52"/></svg><i style="font-style:normal"></i></span>
+      </div>
+      <div class="standin layer" id="standin">Local ACS stand-in · no real email sent</div>
+    </div>
+    <div class="content">
+      <div class="screen layer" id="s-admin"><img alt=""></div>
+      <div class="screen layer" id="s-inbox"><img alt=""></div>
+    </div>
+  </div>
+
+  <div id="steps" class="layer"><div class="track"><div class="pill" id="pill"></div></div></div>
+
+  <div id="captions" class="layer"></div>
+
+  <div id="outro" class="layer">
+    <div class="kicker layer" style="position:relative"><span>Get started</span></div>
+    <div class="term mono layer" style="position:relative"><span class="prompt">$</span><span><span id="typed"></span><span class="caret" id="caret"></span></span></div>
+    <div class="chips" id="chips"></div>
+    <div class="repo layer" style="position:relative">github.com/<b>giri943/strapi-provider-email-azure-acs</b></div>
+  </div>
+</div>
+
+<script>
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const prog = (t, start, dur) => clamp((t - start) / dur, 0, 1);
+  const eOut = (p) => 1 - Math.pow(1 - p, 3);
+  const eExpo = (p) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
+  const eIO = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+  const eBack = (p) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+
+  /** Sets opacity, transform and blur on an element in one go. */
+  function pose(el, { o = 1, x = 0, y = 0, s = 1, sx = null, blur = 0, rx = 0 } = {}) {
+    el.style.opacity = o.toFixed(4);
+    el.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+    const tilt = rx ? `perspective(1800px) rotateX(${rx.toFixed(3)}deg) ` : '';
+    const scale = sx === null ? `scale(${s.toFixed(5)})` : `scale(${sx.toFixed(5)}, ${s.toFixed(5)})`;
+    el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) ${tilt}${scale}`;
+    el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : 'none';
+  }
+
+  /** An element that enters at `a` and leaves at `b`: fades, lifts and sharpens in, then out. */
+  function inOut(el, t, a, b, { inDur = 0.5, outDur = 0.35, lift = 18, blur = 6 } = {}) {
+    const pi = eOut(prog(t, a, inDur));
+    const po = eIO(prog(t, b, outDur));
+    pose(el, { o: pi * (1 - po), y: (1 - pi) * lift - po * lift * 0.6, blur: (1 - pi) * blur + po * blur });
+  }
+
+  // ---------------------------------------------------------------- content
+
+  const CODE = [
+    [['k', 'export default'], ['', ' ({ '], ['v', 'env'], ['', ' }) => ({']],
+    [['', '  '], ['p', 'email'], ['', ': {']],
+    [['', '    '], ['p', 'config'], ['', ': {']],
+    [['', '      '], ['p', 'provider'], ['', ': '], ['s', "'strapi-provider-email-azure-acs'"], ['', ',']],
+    [['', '      '], ['p', 'providerOptions'], ['', ': {']],
+    [['', '        '], ['p', 'connectionString'], ['', ': '], ['f', 'env'], ['', '('], ['s', "'ACS_CONNECTION_STRING'"], ['', '),']],
+    [['', '      },']],
+    [['', '      '], ['p', 'settings'], ['', ': {']],
+    [['', '        '], ['p', 'defaultFrom'], ['', ': '], ['f', 'env'], ['', '('], ['s', "'EMAIL_FROM'"], ['', '),']],
+    [['', '      },']],
+    [['', '    },']],
+    [['', '  },']],
+    [['', '});']],
+  ];
+  const LINE = 36, CODE_TOP = 26;
+  const PROVIDER_LINE = 3, CONNECTION_LINE = 5;
+
+  const STEPS = ['Configure', 'Connect', 'Send', 'Receive'];
+  const CHIPS = ['Access key or Entra ID', 'Test connection', 'Attachments & inline images', 'Retries & timeouts'];
+  const COMMAND = 'npm install strapi-provider-email-azure-acs';
+
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+  function build() {
+    const code = $('#code');
+    code.innerHTML =
+      `<div class="hl a" id="hl-a" style="top:${CODE_TOP + PROVIDER_LINE * LINE}px"></div>` +
+      `<div class="hl b" id="hl-b" style="top:${CODE_TOP + CONNECTION_LINE * LINE}px"></div>` +
+      `<div class="chip" id="chip" style="top:${CODE_TOP + (CONNECTION_LINE + 1) * LINE + 8}px"><b>or Microsoft Entra ID</b><span>managed identity · workload identity · service principal</span></div>` +
+      CODE.map((tokens, i) =>
+        `<div class="ln"><span class="no">${i + 1}</span><span>${tokens.map(([c, text]) => (c ? `<span class="${c}">${esc(text)}</span>` : esc(text))).join('')}</span></div>`
+      ).join('');
+
+    $('.track').insertAdjacentHTML('beforeend', STEPS.map((s, i) => `<div class="step"><em>${i + 1}</em>${s}</div>`).join(''));
+    $('#chips').innerHTML = CHIPS.map((c) => `<span class="layer" style="position:relative">${esc(c)}</span>`).join('');
+  }
+
+  // ---------------------------------------------------------------- footage
+
+  const VW = 1280, VH = 800;
+  const FULL = { s: 1, cx: VW / 2, cy: VH / 2 };
+
+  /** The camera that frames these element boxes, zoomed in no further than maxZoom. */
+  function fit(rects, maxZoom = 1.7, pad = 90) {
+    if (!rects || !rects.length) return FULL;
+    const x0 = Math.min(...rects.map((r) => r.x)), y0 = Math.min(...rects.map((r) => r.y));
+    const x1 = Math.max(...rects.map((r) => r.x + r.width)), y1 = Math.max(...rects.map((r) => r.y + r.height));
+    const s = clamp(Math.min(VW / (x1 - x0 + pad * 2), VH / (y1 - y0 + pad * 2)), 1, maxZoom);
+    return { s, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
+
+  /** Camera at footage time t: each move eases from wherever the camera is to its target. */
+  function cameraAt(moves, t) {
+    let cam = FULL;
+    for (const move of moves) {
+      if (t < move.at) break;
+      const p = eIO(prog(t, move.at, move.dur));
+      cam = {
+        s: Math.exp(lerp(Math.log(cam.s), Math.log(move.cam.s), p)),
+        cx: lerp(cam.cx, move.cam.cx, p),
+        cy: lerp(cam.cy, move.cam.cy, p),
+      };
+    }
+    return cam;
+  }
+
+  function applyCamera(img, cam) {
+    const tx = clamp(VW / 2 - cam.s * cam.cx, VW - cam.s * VW, 0);
+    const ty = clamp(VH / 2 - cam.s * cam.cy, VH - cam.s * VH, 0);
+    img.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${cam.s.toFixed(5)})`;
+  }
+
+  function frameAt(clip, t) {
+    const frames = clip.frames;
+    let lo = 0, hi = frames.length - 1, found = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (frames[mid].t <= t) { found = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return frames[found].url;
+  }
+
+  async function show(img, url) {
+    if (img.dataset.url === url) return;
+    img.dataset.url = url;
+    img.src = url;
+    try { await img.decode(); } catch { /* keep the previous frame */ }
+  }
+
+  // ---------------------------------------------------------------- timeline
+
+  let D = null;
+
+  window.__setup = async (data) => {
+    build();
+    await document.fonts.ready;
+    const admin = data.clips.find((c) => c.name === 'admin');
+    const inbox = data.clips.find((c) => c.name === 'inbox');
+    const m = (clip, name) => clip.marks[name];
+    const rects = (clip, name) => (clip.marks[name] ? clip.marks[name].rects : []);
+
+    // Footage in and out points, in the capture's clock.
+    admin.in = m(admin, 'ready').t - 0.3;
+    admin.out = Math.min(m(admin, 'end').t, m(admin, 'toast').t + 2.3);
+    inbox.in = m(inbox, 'ready').t - 0.15;
+    inbox.out = m(inbox, 'end').t;
+
+    admin.moves = [
+      { at: m(admin, 'provider').t + 0.1, dur: 1.1, cam: fit(rects(admin, 'provider'), 1.75) },
+      { at: m(admin, 'connected').t, dur: 0.7, cam: fit([...rects(admin, 'provider'), ...rects(admin, 'connected')], 1.75) },
+      { at: m(admin, 'connected').t + 1.2, dur: 1.0, cam: FULL },
+      { at: m(admin, 'test-section').t - 0.25, dur: 1.0, cam: fit(rects(admin, 'test-section'), 1.6) },
+      { at: m(admin, 'toast').t - 0.05, dur: 0.9, cam: fit(rects(admin, 'toast'), 1.35) },
+    ];
+    inbox.moves = [{ at: m(inbox, 'opened').t - 0.15, dur: 1.1, cam: fit(rects(inbox, 'opened'), 1.4, 80) }];
+
+    const A0 = 7.7;                                   // browser window enters
+    const adminPlay = A0 + 0.45;                      // footage starts once the window has landed
+    const adminEnd = adminPlay + (admin.out - admin.in);
+    const I0 = adminEnd - 0.3;                        // crossfade into the inbox
+    const inboxEnd = I0 + (inbox.out - inbox.in);
+    const O0 = inboxEnd - 0.35;                       // window leaves, outro begins
+    const total = O0 + 5.2;
+    const at = (clip, start, name, offset = 0) => start + (m(clip, name).t - clip.in) + offset;
+
+    const c2 = at(admin, adminPlay, 'verify-click', -0.55);
+    const c3 = at(admin, adminPlay, 'test-section', -0.75);
+    const c4 = I0 + 0.25;
+    const captions = [
+      { n: 1, title: 'Add the provider', sub: 'One entry in config/plugins.ts', a: 3.5, b: A0 + 0.5 },
+      { n: 1, title: 'Add the provider', sub: 'Strapi lists it under Settings › Email', a: A0 + 0.5, b: c2 },
+      { n: 2, title: 'Test the connection', sub: 'Checks the credentials with ACS, without sending anything', a: c2, b: c3 },
+      { n: 3, title: 'Send a test email', sub: "Through Strapi's own email plugin", a: c3, b: c4 },
+      { n: 4, title: 'Delivered', sub: 'Signed request · open and click tracking off by default', a: c4, b: O0 + 0.1 },
+    ];
+    $('#captions').innerHTML = captions
+      .map((c) => `<div class="cap layer"><div class="num">${c.n}</div><div class="txt"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span></div></div>`)
+      .join('');
+    captions.forEach((c, i) => (c.el = $$('.cap')[i]));
+
+    $('#url-a').textContent = admin.url;
+    $('#url-b i').textContent = inbox.url;
+    $('#typed').textContent = '';
+
+    const steps = $$('.step').map((el) => ({ el, left: el.offsetLeft, width: el.offsetWidth }));
+    D = { admin, inbox, A0, adminPlay, adminEnd, I0, inboxEnd, O0, total, captions, steps, stepAt: [c2, c3, c4] };
+    return total;
+  };
+
+  window.__render = async (t) => {
+    const { admin, inbox, A0, adminPlay, I0, O0, total } = D;
+
+    // Background drifts slowly the whole time.
+    pose($('.g1'), { x: 520 + 160 * Math.sin(t * 0.33) - 750, y: 330 + 90 * Math.cos(t * 0.29) - 750 });
+    pose($('.g2'), { x: 1420 + 150 * Math.cos(t * 0.27) - 750, y: 740 + 100 * Math.sin(t * 0.31) - 750 });
+    pose($('.g3'), { x: 980 + 220 * Math.sin(t * 0.21 + 1) - 750, y: 160 + 80 * Math.cos(t * 0.37) - 750 });
+
+    // Intro: kinetic title, then it dissolves forward into the code.
+    {
+      const out = eIO(prog(t, 2.85, 0.6));
+      pose($('#intro'), { o: 1 - out, s: 1 + out * 0.06, blur: out * 12, y: -out * 10 });
+      const k = eOut(prog(t, 0.1, 0.7));
+      pose($('#intro .kicker'), { o: k, y: (1 - k) * 16 });
+      const l1 = eExpo(prog(t, 0.28, 1.0)), l2 = eExpo(prog(t, 0.45, 1.0));
+      pose($('#t1'), { y: (1 - l1) * 100 });
+      pose($('#t2'), { y: (1 - l2) * 100 });
+      $('#t2').style.backgroundPosition = `${(t * 22) % 240}% 50%`;
+      const pk = eOut(prog(t, 0.95, 0.7));
+      pose($('#intro .pkg'), { o: pk, s: lerp(0.9, 1, pk), blur: (1 - pk) * 8 });
+      const tg = eOut(prog(t, 1.3, 0.7));
+      pose($('#intro .tags'), { o: tg, y: (1 - tg) * 12 });
+    }
+
+    // Code: the editor rises in, lines cascade, the two lines that matter light up.
+    {
+      const pin = eOut(prog(t, 3.0, 0.8));
+      const pout = eIO(prog(t, A0 - 0.2, 0.6));
+      pose($('#editor'), {
+        o: pin * (1 - pout),
+        y: (1 - pin) * 60 - pout * 30,
+        s: lerp(0.94, 1, pin) * lerp(1, 0.94, pout),
+        rx: (1 - pin) * 10,
+        blur: (1 - pin) * 10 + pout * 12,
+      });
+      $$('#code .ln').forEach((ln, i) => {
+        const p = eOut(prog(t, 3.45 + i * 0.09, 0.5));
+        pose(ln, { o: p, x: (1 - p) * -18, blur: (1 - p) * 4 });
+      });
+      const ha = eExpo(prog(t, 5.15, 0.7));
+      pose($('#hl-a'), { o: Math.min(1, ha * 3), sx: ha, s: 1 });
+      const hb = eExpo(prog(t, 5.9, 0.7));
+      pose($('#hl-b'), { o: Math.min(1, hb * 3), sx: hb, s: 1 });
+      const ch = prog(t, 6.15, 0.55);
+      pose($('#chip'), { o: eOut(ch), y: (1 - eOut(ch)) * -14, s: lerp(0.85, 1, eBack(ch)) });
+    }
+
+    // Browser window with the two clips.
+    const xf = eIO(prog(t, I0, 0.7));
+    {
+      const pin = eOut(prog(t, A0, 0.9));
+      const pout = eIO(prog(t, O0, 0.65));
+      pose($('#browser'), {
+        o: pin * (1 - pout),
+        y: (1 - pin) * 80 - pout * 24,
+        s: lerp(0.9, 1, pin) * lerp(1, 0.9, pout),
+        rx: (1 - pin) * 12,
+        blur: (1 - pin) * 10 + pout * 14,
+      });
+      pose($('#url-a'), { o: 1 - xf, y: -xf * 12 });
+      pose($('#url-b'), { o: xf, y: (1 - xf) * 12 });
+      pose($('#standin'), { o: xf, x: (1 - xf) * 10 });
+      pose($('#s-admin'), { o: 1 - xf, s: 1 + xf * 0.04, blur: xf * 10 });
+      pose($('#s-inbox'), { o: xf, s: lerp(0.97, 1, xf), blur: (1 - xf) * 10 });
+    }
+
+    const jobs = [];
+    if (t >= A0 - 0.1 && t < I0 + 0.8) {
+      const ft = clamp(admin.in + (t - adminPlay), admin.in, admin.out);
+      const img = $('#s-admin img');
+      applyCamera(img, cameraAt(admin.moves, ft));
+      jobs.push(show(img, frameAt(admin, ft)));
+    }
+    if (t >= I0 - 0.1 && t < O0 + 0.8) {
+      const ft = clamp(inbox.in + (t - I0), inbox.in, inbox.out);
+      const img = $('#s-inbox img');
+      applyCamera(img, cameraAt(inbox.moves, ft));
+      jobs.push(show(img, frameAt(inbox, ft)));
+    }
+
+    // Step tracker: the highlight slides to the current step.
+    {
+      const p = eOut(prog(t, 3.4, 0.6)) * (1 - eIO(prog(t, O0, 0.5)));
+      pose($('#steps'), { o: p, y: (1 - p) * -14 });
+      const f = D.stepAt.reduce((sum, at) => sum + eIO(prog(t, at, 0.55)), 0);
+      const i = Math.min(Math.floor(f), D.steps.length - 1), j = Math.min(i + 1, D.steps.length - 1), q = f - i;
+      const pill = $('#pill');
+      pill.style.left = `${lerp(D.steps[i].left, D.steps[j].left, q)}px`;
+      pill.style.width = `${lerp(D.steps[i].width, D.steps[j].width, q)}px`;
+      D.steps.forEach((s, k) => (s.el.style.opacity = (0.5 + 0.5 * Math.max(0, 1 - Math.abs(f - k))).toFixed(3)));
+    }
+
+    // Captions.
+    D.captions.forEach((c) => inOut(c.el, t, c.a, c.b));
+
+    // Outro: the install command types itself, the highlights land, then everything settles to the background so the loop restarts cleanly.
+    {
+      const u = t - O0 - 0.25;
+      const end = eIO(prog(t, total - 0.6, 0.55));
+      pose($('#outro'), { o: (u > -0.3 ? 1 : 0) * (1 - end), blur: end * 8, s: 1 + end * 0.03 });
+      const k = eOut(prog(u, 0, 0.6));
+      pose($('#outro .kicker'), { o: k, y: (1 - k) * 16 });
+      const tm = eOut(prog(u, 0.15, 0.7));
+      pose($('#outro .term'), { o: tm, y: (1 - tm) * 24, s: lerp(0.95, 1, tm), blur: (1 - tm) * 8 });
+      const typedCount = Math.floor(clamp((u - 0.7) * 34, 0, COMMAND.length));
+      $('#typed').textContent = COMMAND.slice(0, typedCount);
+      const typing = typedCount > 0 && typedCount < COMMAND.length;
+      $('#caret').style.opacity = typing || Math.floor(t * 2.4) % 2 === 0 ? '1' : '0';
+      $$('#chips span').forEach((chip, i) => {
+        const p = prog(u, 2.0 + i * 0.12, 0.55);
+        pose(chip, { o: eOut(p), y: (1 - eOut(p)) * 18, s: lerp(0.9, 1, eBack(p)) });
+      });
+      const r = eOut(prog(u, 2.7, 0.7));
+      pose($('#outro .repo'), { o: r, y: (1 - r) * 10 });
+    }
+
+    await Promise.all(jobs);
+  };
+</script>
+</body>
+</html>

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0
+
+First stable release. Same as 1.0.0-beta.0, plus:
+
+- **New:** `verify()`, used by **Settings > Email > Test connection** on Strapi 5.5x and later. Checks that ACS is reachable and accepts the credentials without sending an email, and fails with `EmailError` code `CONNECTION_FAILED`.
+- **New:** `getCapabilities()`, shown under *Provider capabilities* in Settings > Email: the ACS host, TLS, and the auth type.
+- Docs: demo video, and a `playground/` Strapi app with a local ACS stand-in for trying the provider without an Azure resource.
+- Dependencies: `@azure/communication-common` and `@azure/core-rest-pipeline` are now declared directly; both were already installed through `@azure/communication-email`.
+
 ## 1.0.0-beta.0
 
 First release.

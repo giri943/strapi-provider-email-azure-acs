@@ -95,6 +95,16 @@ export interface SendResult {
   status: string;
 }
 
+export interface ProviderCapabilities {
+  transport: { host: string; port: number; secure: boolean };
+  auth: { type: string };
+  features: string[];
+}
+
 export interface EmailProvider {
   send(options: SendOptions): Promise<SendResult>;
+  /** Checks ACS is reachable and accepts the credentials, without sending. Used by Settings > Email > Test connection. */
+  verify(): Promise<void>;
+  /** Shown under "Provider capabilities" in Settings > Email. */
+  getCapabilities(): ProviderCapabilities;
 }

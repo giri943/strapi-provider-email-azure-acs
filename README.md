@@ -2,10 +2,19 @@
 
 Email provider for **Strapi v5** that sends through **Azure Communication Services (ACS) Email**.
 
+<p align="center">
+  <a href="https://github.com/giri943/strapi-provider-email-azure-acs/blob/main/assets/video/demo.mp4">
+    <img src="https://raw.githubusercontent.com/giri943/strapi-provider-email-azure-acs/main/assets/video/demo.webp" alt="Demo on Strapi 5.66 in four steps: add the provider in config/plugins.ts, Test connection in Settings > Email reports Connected, send a test email, and the email arrives with a verified signature and tracking off" width="800">
+  </a>
+  <br>
+  <sub>Strapi 5.66: the config, <b>Test connection</b>, a test email, and the email arriving. Recorded with the <a href="#playground">playground</a> against a local ACS stand-in, so no real email was sent. <a href="https://github.com/giri943/strapi-provider-email-azure-acs/blob/main/assets/video/demo.mp4">Watch the full video</a>.</sub>
+</p>
+
 - **Works with everything that uses Strapi's email plugin**: password resets, the admin's *Send test email* button, two-factor plugins such as [`strapi-plugin-mfa`](https://www.npmjs.com/package/strapi-plugin-mfa), and your own `strapi.plugin('email').service('email').send()` calls.
 - **Every ACS auth method**: connection string, endpoint + access key, managed identity, workload identity, service principal, `DefaultAzureCredential`, or your own `TokenCredential`.
 - **Attachments** in the Strapi / nodemailer shape (`filename`, `content`) or the ACS shape (`name`, `contentInBase64`), including inline images.
 - **Safe by default**: validates every address, header and attachment, refuses header injection, never reads files from a path or URL, keeps access keys and recipient addresses out of error messages, and turns off open and click tracking.
+- **Test connection** in *Settings > Email* checks the credentials without sending anything, and *Provider capabilities* shows the ACS host and how the provider signs in (Strapi 5.5x and later).
 - **Clear failures**: bad config stops Strapi at startup with a message naming the field; failed sends throw an `EmailError` with a code, the HTTP status and the ACS operation id.
 - Stable Azure SDK (`@azure/communication-email` 1.1+), TypeScript types, tested with the real SDK.
 
@@ -49,7 +58,7 @@ yarn add strapi-provider-email-azure-acs
    });
    ```
 
-5. Restart Strapi, then send a test email from **Settings > Email** in the admin.
+5. Restart Strapi, open **Settings > Email** in the admin, click **Test connection**, then send a test email.
 
 ## Options
 
@@ -137,6 +146,16 @@ await strapi.plugin('email').service('email').send({
 
 At least one of `text` or `html` is required. Attachment content can be a `Buffer`, a `Uint8Array`, a string (with `encoding`, default `utf8`), or base64 in `contentInBase64`. The content type is taken from the file extension when not given.
 
+### Checking the connection
+
+On Strapi 5.5x and later, **Settings > Email > Test connection** calls the provider's `verify()`. You can also call it from code, for example in a health check:
+
+```ts
+await strapi.plugin('email').provider.verify(); // throws EmailError('CONNECTION_FAILED') when ACS refuses the credentials or cannot be reached
+```
+
+It sends nothing. It asks ACS for the status of an operation id that is not a GUID: ACS checks the credentials first (`401` when they are wrong) and only then refuses the id (`400`), so the answer takes well under a second.
+
 ### Errors
 
 `send()` throws an `EmailError`:
@@ -146,6 +165,7 @@ At least one of `text` or `html` is required. Attachment content can be a `Buffe
 | `INVALID_MESSAGE` | The message was refused before anything was sent: bad address, missing subject or body, unsafe header or attachment, too many recipients, too large. |
 | `SEND_FAILED` | ACS refused the request or reported the send as failed. `details.statusCode` and `details.azureCode` say why. |
 | `TIMEOUT` | No answer within `sendTimeoutMs`. ACS may still deliver it. |
+| `CONNECTION_FAILED` | From `verify()`: ACS refused the credentials (`details.statusCode` 401 or 403), rate-limited the check, or could not be reached. |
 
 `details.operationId` is the id the provider gave ACS, so you can find the message in ACS logs. Error messages never contain access keys, signatures or full recipient addresses (`j***@example.com`).
 
@@ -193,6 +213,24 @@ Message fields stay the same. The differences: this package uses the stable Azur
 yarn install
 yarn verify   # typecheck, tests, build
 ```
+
+### Playground
+
+`playground/` is a Strapi 5 app wired to this provider, with a local stand-in for the ACS Email API. The stand-in speaks the same protocol as ACS, checks each request's HMAC signature, and shows what arrived in an inbox page. It never sends real email.
+
+```bash
+yarn build
+cd playground
+npm install
+npm run build
+npm run acs:stand-in      # prints the ACS_CONNECTION_STRING and NODE_EXTRA_CA_CERTS to use
+# in another terminal, with those two variables and EMAIL_FROM=DoNotReply@example.com:
+npm run develop           # admin on http://localhost:1337/admin, inbox on https://localhost:8443/inbox
+```
+
+To use a real ACS resource instead, copy `.env.example` to `.env` and fill in your connection string and a sender on a verified domain.
+
+`npm run demo:record` starts both on port 1338, signs in a local demo admin and captures the footage with headless Chrome or Edge, then edits it into the README video (`demo/compose.html` lays out titles, camera moves and captions). After changing the edit, `npm run demo:compose` renders it again without re-capturing.
 
 ## Security
 

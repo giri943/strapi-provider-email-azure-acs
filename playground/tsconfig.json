@@ -1,0 +1,12 @@
+{
+  // Strapi searches parent folders for a tsconfig.json and would find the package's own one.
+  // This one makes the playground a plain JS app compiled to dist/.
+  "extends": "@strapi/typescript-utils/tsconfigs/server",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": ".",
+    "allowJs": true
+  },
+  "include": ["./", "./**/*.js", "src/**/*.json"],
+  "exclude": ["node_modules/", "build/", "dist/", ".cache/", ".tmp/", "demo/", "public/"]
+}

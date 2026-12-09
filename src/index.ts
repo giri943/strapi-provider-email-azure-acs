@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { EmailClient } from '@azure/communication-email';
-import { createEmailClient } from './client';
+import { createClientParts, createEmailClient, describeCapabilities, verifyConnection } from './client';
 import { resolveOptions, resolveSettings, type ResolvedOptions } from './config';
 import { EmailError, redact } from './errors';
 import { buildMessage } from './message';
@@ -13,6 +13,7 @@ export type {
   AuthType,
   EmailAddress,
   EmailProvider,
+  ProviderCapabilities,
   ProviderOptions,
   ProviderSettings,
   SendOptions,
@@ -88,10 +89,13 @@ const send = async (
 export const init = (providerOptions: ProviderOptions, settings: ProviderSettings): EmailProvider => {
   const options = resolveOptions(providerOptions);
   const resolvedSettings = resolveSettings(settings, options);
-  const client = createEmailClient(options);
+  const parts = createClientParts(options.auth);
+  const client = createEmailClient(parts, options);
   const build = (input: SendOptions) => buildMessage(input, options, resolvedSettings);
 
   return {
     send: (input: SendOptions) => send(client, options, input, build),
+    verify: () => verifyConnection(parts),
+    getCapabilities: () => describeCapabilities(parts, options.auth),
   };
 };

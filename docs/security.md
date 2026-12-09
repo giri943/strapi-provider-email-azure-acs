@@ -50,10 +50,11 @@ Error messages from validation never repeat the rejected value, because it may b
 - Each send gets its own operation id, returned as `messageId` and included in `TIMEOUT` and `SEND_FAILED` errors, so a message can be traced in ACS.
 - The provider does not resend messages. The Azure SDK retries network errors, `429` and `5xx` with backoff. A second retry layer could deliver the same email twice once ACS had already accepted it.
 - A bad configuration stops Strapi at startup with a message that names the field, instead of failing at the first send.
+- `verify()` (Settings > Email > Test connection) makes one signed `GET` to the configured endpoint for a non-GUID operation id. It sends no email, reads nothing back but the status code, and times out after 15 seconds. The endpoint comes from configuration only, never from the request.
 
 ## Dependencies
 
-Runtime dependencies are Microsoft's `@azure/communication-email` (stable release), `@azure/core-auth` and `@azure/identity`, all declared in `package.json`. `@azure/identity` is loaded only when an Entra ID auth type is used. There are no install scripts. `npm audit` reports no vulnerabilities at release, for runtime and development dependencies.
+Runtime dependencies are Microsoft's `@azure/communication-email` (stable release), `@azure/communication-common`, `@azure/core-auth`, `@azure/core-rest-pipeline` and `@azure/identity`, all declared in `package.json`. `@azure/identity` is loaded only when an Entra ID auth type is used. There are no install scripts. `npm audit` reports no vulnerabilities at release, for runtime and development dependencies.
 
 ## OWASP Top 10 (2025)
 
@@ -61,7 +62,7 @@ Runtime dependencies are Microsoft's `@azure/communication-email` (stable releas
 |---|---|---|
 | A01 Broken Access Control | Addressed | Optional `allowedSenders` limits which addresses can send. Attachments cannot read server files (`path`) or fetch URLs (`href`), which also rules out SSRF through the provider. The endpoint comes only from configuration and must be `https`. Who may call `send()` is decided by your Strapi routes and permissions. |
 | A02 Security Misconfiguration | Addressed | Safe defaults: tracking off, `waitUntilDone` on, ACS limits for recipients and size. Config is validated at startup and a wrong value stops the boot with a precise message. Plain `http` endpoints are refused. |
-| A03 Software Supply Chain Failures | Addressed | Three runtime dependencies, all from Microsoft and all stable releases. No install scripts. Lockfile committed, `npm audit` clean, CI runs audit, type-check, tests and build on Node 20, 22 and 24. |
+| A03 Software Supply Chain Failures | Addressed | Five runtime dependencies, all from Microsoft and all stable releases. No install scripts. Lockfile committed, `npm audit` clean, CI runs audit, type-check, tests and build on Node 20, 22 and 24. |
 | A04 Cryptographic Failures | Addressed | All traffic to ACS is TLS (`https` enforced). Requests are signed by the Azure SDK (HMAC-SHA256 or Entra ID tokens). Keys are held in memory only and never logged. |
 | A05 Injection | Addressed | Header injection is blocked: control characters are refused in addresses, display names, header names and values, and file names, and folded out of subjects. Reserved headers cannot be set. Validation patterns are linear-time, and inputs are length-capped before parsing. The message is sent as JSON through the SDK, never built as raw MIME. |
 | A06 Insecure Design | Addressed | No automatic resend, so no duplicate emails. Recipient cap prevents use as a bulk mailer. Timeouts tell the caller that delivery is uncertain instead of hiding it. |

@@ -16,7 +16,9 @@ export type EmailErrorCode =
   /** ACS refused the request or reported that the send failed. */
   | 'SEND_FAILED'
   /** No answer in time. ACS may still deliver the message. */
-  | 'TIMEOUT';
+  | 'TIMEOUT'
+  /** `verify()` could not reach ACS, or ACS refused the credentials. */
+  | 'CONNECTION_FAILED';
 
 export interface EmailErrorDetails {
   /** HTTP status from ACS, when there was one. */

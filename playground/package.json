@@ -1,0 +1,32 @@
+{
+  "name": "strapi-provider-email-azure-acs-playground",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Example Strapi 5 app for trying the Azure Communication Services email provider.",
+  "license": "MIT",
+  "scripts": {
+    "develop": "strapi develop",
+    "start": "strapi start",
+    "build": "strapi build",
+    "acs:stand-in": "node demo/acs-stand-in.mjs",
+    "demo:record": "node demo/record.mjs",
+    "demo:compose": "node demo/compose.mjs"
+  },
+  "dependencies": {
+    "@strapi/strapi": "^5.66.0",
+    "better-sqlite3": "12.11.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.3",
+    "strapi-provider-email-azure-acs": "file:..",
+    "styled-components": "^6.4.0"
+  },
+  "devDependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "puppeteer-core": "^23.11.1",
+    "selfsigned": "^5.5.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "strapi-provider-email-azure-acs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Strapi v5 email provider for Azure Communication Services (ACS) Email: connection string, access key or Microsoft Entra ID, attachments, validated input, secrets kept out of errors.",
   "keywords": [
     "strapi",
@@ -45,7 +45,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "build": "rimraf dist && tsc -p tsconfig.build.json",

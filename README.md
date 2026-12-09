@@ -18,7 +18,7 @@ Email provider for **Strapi v5** that sends through **Azure Communication Servic
 - **Clear failures**: bad config stops Strapi at startup with a message naming the field; failed sends throw an `EmailError` with a code, the HTTP status and the ACS operation id.
 - Stable Azure SDK (`@azure/communication-email` 1.1+), TypeScript types, tested with the real SDK.
 
-Requires Node.js 20+ and Strapi 5.
+Requires Node.js 22+ and Strapi 5.
 
 ## Install
 

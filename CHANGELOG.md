@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Requires Node.js 22 or later. The Azure SDK packages this provider depends on (`@azure/communication-common` 2.5, `@azure/core-auth` 1.11, `@azure/core-rest-pipeline` 1.25, `@azure/identity` 4.13.2 and later) dropped Node 20, which reached end of life in April 2026, so 1.0.0 already failed to install on Node 20 with yarn. `engines` now says so. No code changes.
+- README demo video in a light theme.
+
 ## 1.0.0
 
 First stable release. Same as 1.0.0-beta.0, plus:

@@ -154,7 +154,7 @@ const createCapture = async (page) => {
       clips.push(clip);
       await cdp.send('Page.startScreencast', {
         format: 'jpeg',
-        quality: 92,
+        quality: 95,
         maxWidth: VIEWPORT.width * VIEWPORT.deviceScaleFactor,
         maxHeight: VIEWPORT.height * VIEWPORT.deviceScaleFactor,
         everyNthFrame: 1,
@@ -181,7 +181,8 @@ const capture = async () => {
     headless: true,
     acceptInsecureCerts: true,
     defaultViewport: VIEWPORT,
-    args: [`--window-size=${VIEWPORT.width},${VIEWPORT.height}`, '--hide-scrollbars'],
+    // Without the flag the screencast stays at 1x even with a 2x viewport; zoomed footage then looks soft.
+    args: [`--window-size=${VIEWPORT.width},${VIEWPORT.height}`, `--force-device-scale-factor=${VIEWPORT.deviceScaleFactor}`, '--hide-scrollbars'],
   });
   const page = await browser.newPage();
   await page.evaluateOnNewDocument(CURSOR);

@@ -5,11 +5,12 @@
 //   npm run demo:compose   (after npm run demo:record has captured once)
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ffmpegPath from 'ffmpeg-static';
 import puppeteer from 'puppeteer-core';
+import sharp from 'sharp';
 
 const DEMO = dirname(fileURLToPath(import.meta.url));
 const OUT = join(DEMO, '.out');
@@ -63,9 +64,9 @@ export const compose = async () => {
   const webp = join(ASSETS, 'demo.webp');
   const encoder = ffmpeg(
     [
-      '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-      '-vf', 'scale=in_range=full:out_range=tv,format=yuv420p',
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-tune', 'animation',
+      '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
+      '-vf', 'format=yuv420p',
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', '17',
       '-movflags', '+faststart', '-an', mp4,
     ],
     'pipe'
@@ -74,7 +75,8 @@ export const compose = async () => {
   console.log(`Composing ${duration.toFixed(1)}s (${total} frames)…`);
   for (let n = 0; n < total; n += 1) {
     await page.evaluate((t) => window.__render(t), n / FPS);
-    const shot = await page.screenshot({ type: 'jpeg', quality: 94, optimizeForSpeed: true });
+    // PNG: lossless, so the only compression is the final encode.
+    const shot = await page.screenshot({ type: 'png', optimizeForSpeed: true });
     if (!encoder.child.stdin.write(shot)) await new Promise((ok) => encoder.child.stdin.once('drain', ok));
     if (n % FPS === 0) process.stdout.write(`\r  ${Math.round((n / total) * 100)}%`);
   }
@@ -83,12 +85,18 @@ export const compose = async () => {
   await browser.close();
   process.stdout.write('\r  100%\n');
 
-  // The README preview: smaller and lighter, loops on GitHub without a click.
-  await ffmpeg([
-    '-i', mp4,
-    '-vf', 'fps=15,scale=1280:-1:flags=lanczos',
-    '-c:v', 'libwebp_anim', '-quality', '78', '-compression_level', '6', '-loop', '0', '-an', webp,
-  ]).done;
+  // The README preview, an animated WebP that loops without a click. Each frame is stored lossless
+  // or lossy, whichever is smaller: ffmpeg's all-lossy encoder smears UI text and flat areas.
+  const PREVIEW_FPS = 12;
+  const previewFrames = join(OUT, 'preview');
+  rmSync(previewFrames, { recursive: true, force: true });
+  mkdirSync(previewFrames, { recursive: true });
+  await ffmpeg(['-i', mp4, '-vf', `fps=${PREVIEW_FPS},scale=1280:-1:flags=lanczos`, join(previewFrames, '%04d.png')]).done;
+  const files = readdirSync(previewFrames).sort().map((file) => join(previewFrames, file));
+  await sharp(files, { join: { animated: true }, limitInputPixels: false })
+    .webp({ quality: 90, mixed: true, effort: 4, loop: 0, delay: files.map(() => Math.round(1000 / PREVIEW_FPS)) })
+    .toFile(webp);
+  rmSync(previewFrames, { recursive: true, force: true });
 
   const kb = (file) => `${Math.round(statSync(file).size / 1024)} KB`;
   console.log(`Wrote ${mp4} (${kb(mp4)}) and ${webp} (${kb(webp)})`);

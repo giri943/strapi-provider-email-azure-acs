@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2
+
+Docs only, no code changes.
+
+- Shorter README. The full option list, sign-in methods, error codes and troubleshooting moved to `docs/configuration.md`; development and the playground to `docs/development.md`.
+- `npm fund` now points to GitHub Sponsors.
+- README demo video re-recorded at full resolution, with a sharper preview.
+
 ## 1.0.1
 
 - Requires Node.js 22 or later. The Azure SDK packages this provider depends on (`@azure/communication-common` 2.5, `@azure/core-auth` 1.11, `@azure/core-rest-pipeline` 1.25, `@azure/identity` 4.13.2 and later) dropped Node 20, which reached end of life in April 2026, so 1.0.0 already failed to install on Node 20 with yarn. `engines` now says so. No code changes.

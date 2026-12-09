@@ -14,7 +14,8 @@
   body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif; color: #14142b; -webkit-font-smoothing: antialiased; }
   .mono { font-family: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace; }
   #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
-  .layer { position: absolute; will-change: transform, opacity, filter; }
+  /* No will-change: it would rasterise the footage once at 1x and scale that bitmap when the camera zooms. */
+  .layer { position: absolute; }
 
   /* Background: light, with soft colour drifting behind */
   #bg { position: absolute; inset: 0; background: radial-gradient(1300px 900px at 50% 42%, #ffffff 0%, #f6f6fb 55%, #eeeef6 100%); }

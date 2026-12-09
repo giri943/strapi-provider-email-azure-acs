@@ -1,6 +1,6 @@
 {
   "name": "strapi-provider-email-azure-acs",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Strapi v5 email provider for Azure Communication Services (ACS) Email: connection string, access key or Microsoft Entra ID, attachments, validated input, secrets kept out of errors.",
   "keywords": [
     "strapi",
@@ -18,6 +18,10 @@
     "entra-id"
   ],
   "license": "MIT",
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/giri943"
+  },
   "author": "girish-soman",
   "repository": {
     "type": "git",
